@@ -258,6 +258,12 @@
         }
       }
       if (hyp(own - b.x, b.z) > 10 && !(g && g.w > .75)) { const y = this.acik(tx, tz, 4.8); tx = y.x; tz = y.z; }
+      if (o && this.state === 'play') {      // topu süreni en çok iki kişi kovalar: diğerleri topun dibine girmez, kendi kalesi tarafında bekler
+        const dx = tx - b.x, dz = tz - b.z, d = hyp(dx, dz), r = 4.6 * clamp((hyp(own - b.x, b.z) - 4) / 5, .5, 1); if (d < r) { const gx = own - b.x, gl = hyp(gx, b.z) || 1, ex = dx / (d || 1) + gx / gl * .6, ez = dz / (d || 1) - b.z / gl * .6, l = hyp(ex, ez) || 1; tx = b.x + ex / l * r; tz = b.z + ez / l * r; }
+        // yerine dönerken topun üstünden geçmez, çevresinden dolaşır
+        const yx = tx - p.x, yz = tz - p.z, L = hyp(yx, yz) || 1, bx = b.x + o.vx * .3 - p.x, bz = b.z + o.vz * .3 - p.z, u = (bx * yx + bz * yz) / L, e = (bx * yz - bz * yx) / L;
+        if (u > 0 && u < L + 1 && u < 10 && Math.abs(e) < 6) { const w = (e > 0 ? 1 : -1) * (6.4 - Math.abs(e)), n = Math.max(u, 1.5); tx = clamp(p.x + yx / L * n - yz / L * w, -18.6, 18.6); tz = clamp(p.z + yz / L * n + yx / L * w, -10, 10); }
+      }
       const dd = hyp(tx - p.x, tz - p.z), arka = (p.x - b.x) * s < -1; this.yerles(p, clamp(tx, -18.6, 18.6), clamp(tz, -10, 10), dd > 5 || arka && dd > 2 || g && g.w > .7 && dd > 2, g && g.w > .7 ? .55 : 1);      // topun gerisine koşarak döner
     },
 

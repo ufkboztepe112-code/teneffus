@@ -32,7 +32,7 @@ button{font:700 20px/1 var(--C);color:inherit;background:none;border:0;cursor:po
 h1{font:900 min(clamp(52px,10vh,118px),21vw)/.82 var(--D);letter-spacing:-.01em}h2{font:900 clamp(44px,8vh,76px)/.9 var(--D)}.pan p{max-width:36ch;font-size:18px}
 fieldset{border:0;padding:0;min-width:0}.iki{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-right:18px}.iki .seg{padding:0}#oztk,#ozrk,#adip{opacity:.8;font-weight:500}
 #ad{width:calc(100% - 18px);height:44px;padding:0 13px;border:0;border-radius:0;background:var(--w);color:var(--ink);font:700 21px/1 var(--C);-webkit-user-select:text;user-select:text}#ad::placeholder{color:#12241e99;font-weight:600}#ad:focus-visible{outline:3px solid var(--y);outline-offset:2px}.seg button:disabled{opacity:.3;cursor:default}
-legend{font:600 18px/1 var(--C);margin-bottom:8px;opacity:.85}.seg{display:flex;gap:4px;padding-right:18px}.seg button{flex:1 1 auto;background:var(--g2);padding:0 6px;font-size:19px}.seg button[aria-pressed=true]{background:var(--w);color:var(--ink)}
+legend{font:600 18px/1 var(--C);margin-bottom:8px;opacity:.85}legend small{margin-left:8px;font-size:.82em;opacity:.8}.seg{display:flex;gap:4px;padding-right:18px}.seg button{flex:1 1 auto;background:var(--g2);padding:0 6px;font-size:19px}.seg button[aria-pressed=true]{background:var(--w);color:var(--ink)}
 .go{background:var(--r);font:800 31px/1 var(--D);padding:17px 26px;align-self:flex-start}.go:hover{background:#dd4838}.row{display:flex;gap:22px;flex-wrap:wrap}.lnk{text-decoration:underline;text-underline-offset:5px;padding:0}
 .how{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;font-size:16px;align-items:center;padding-right:16px}.how span{opacity:.92}.how .not{grid-column:1/-1;border-top:1px solid #fff3;padding-top:9px}
 table{border-collapse:collapse;width:calc(100% - 18px);font:600 20px/1.65 var(--C);font-variant-numeric:tabular-nums}td{border-top:1px solid #fff3}td:nth-child(1){text-align:left;width:60px}td:nth-child(2){text-align:center;font-weight:500}td:nth-child(3){text-align:right;width:60px}
@@ -127,7 +127,7 @@ p:empty{display:none}.kbas{display:grid;gap:10px;padding-right:18px}.kbas .go{fo
   <fieldset><legend>Rakip</legend><div class="oks" id="ork"><button data-y="-1" aria-label="Önceki rakip">‹</button><div aria-live="polite"></div><button data-y="1" aria-label="Sonraki rakip">›</button></div></fieldset>
   <fieldset class="sag"><legend>Saha</legend><div class="seg" id="osh"></div></fieldset>
   <fieldset class="sag"><legend>Hava</legend><div class="seg" id="oh"></div></fieldset>
-  <div class="iki sag"><fieldset><legend>Zorluk</legend><div class="seg" id="oz"></div></fieldset><fieldset><legend>Maç süresi</legend><div class="seg" id="os"></div></fieldset></div>
+  <div class="iki sag"><fieldset><legend>Zorluk<small id="ilkz" class="hide">ilk maçın için Kolay</small></legend><div class="seg" id="oz"></div></fieldset><fieldset><legend>Maç süresi</legend><div class="seg" id="os"></div></fieldset></div>
   <fieldset class="sag"><legend>Berabere biterse</legend><div class="seg" id="ob"></div></fieldset>
   <div class="row"><button class="go" id="bplay">Maça başla</button><button class="lnk" id="bgeri">Ana menü</button></div>
 </section>

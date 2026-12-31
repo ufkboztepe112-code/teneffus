@@ -43,7 +43,7 @@
   function ciz() {
     const k = y.cfg.kar; if (!k) {
       const t = V.TAKIMLAR[y.cfg.tk % 6];
-      el.innerHTML = `<h2>Kariyer</h2>${uyari()}<p>Sınıfını seç, önce okulun birincisi ol. Sonra komşu okullar, gece halı saha maçları ve en sonda sekiz takımlı kupa var.</p><fieldset><legend>Sınıfın: ${kac(t.tarz)}</legend>${seg('tk', V.OKULLAR[0].takimlar.map((q, i) => [i, q.ad]), y.cfg.tk % 6)}</fieldset><fieldset><legend>Zorluk</legend>${seg('z', Object.entries(V.ZORLUK).map(([v, z]) => [v, z.ad]), y.cfg.z)}</fieldset><fieldset><legend>Maç süresi</legend>${seg('s', y.sure, y.cfg.s)}</fieldset><div class="row"><button class="go" data-yeni>Kariyere başla</button><button class="lnk" data-geri>Ana menü</button></div>`; return;
+      el.innerHTML = `<h2>Kariyer</h2>${uyari()}<p>Sınıfını seç, önce okulun birincisi ol. Sonra komşu okullar, gece halı saha maçları ve en sonda sekiz takımlı kupa var.</p><fieldset><legend>Sınıfın: ${kac(t.tarz)}</legend>${seg('tk', V.OKULLAR[0].takimlar.map((q, i) => [i, q.ad]), y.cfg.tk % 6)}</fieldset><fieldset><legend>Zorluk${y.cfg.w + y.cfg.l ? '' : '<small>ilk maçın için Kolay</small>'}</legend>${seg('z', Object.entries(V.ZORLUK).map(([v, z]) => [v, z.ad]), y.cfg.z)}</fieldset><fieldset><legend>Maç süresi</legend>${seg('s', y.sure, y.cfg.s)}</fieldset><div class="row"><button class="go" data-yeni>Kariyere başla</button><button class="lnk" data-geri>Ana menü</button></div>`; return;
     }
     const kd = K.kademe(k), no = kd.no;
     el.innerHTML = `<div class="kb"><h2>Kariyer</h2><span>${root.ARMA(K.takim(k))}${kac(K.takim(k).ad)}${k.sezon > 1 ? `, ${k.sezon}. sezon` : ''}</span><button class="lnk" data-geri>Ana menü</button></div>

@@ -41,7 +41,7 @@
       }));
       this.hava = root.VERI.HAVA[o.hava] || root.VERI.HAVA.gunes; const z = o.zem || {}; this.zem = { mu: this.hava.mu * (z.mu || 1), rest: this.hava.rest * (z.rest || 1), roll: this.hava.roll * (z.roll || 1), su: this.birikintiler() };
       this.ball = newBall(); this.ball.zem = this.zem; this.bq = [0, 0, 0, 1];
-      this.owner = null; this.lastTouch = null; this.passTo = null; this.passFrom = null; this.assist = null; this.shotBy = null;
+      this.owner = null; this.lastTouch = null; this.pasYon = null; this.passTo = null; this.passFrom = null; this.assist = null; this.shotBy = null;
       this.ctrl = this.human >= 0 ? this.players[this.human * 5 + 4] : null; this.switchCd = 0;
       this.inp = { x: 0, z: 0, sprint: false, pass: false, shoot: false, lob: false, thru: false, skill: false };
       this.prevBtn = {}; this.charge = null; this.buffer = null; this.after = null;
@@ -197,6 +197,7 @@
     // kind: shot | pass | thru | lob | clear | header
     startKick(p, kind, power, aim, o) {
       if (this.busy(p) && p.act.type !== 'skill' && p.act.type !== 'chest') return false;
+      if (aim && this.human === p.t && !(o && o.mate)) aim = this.guvenli(p, aim, power, kind);
       const inHands = p.holding, type = inHands ? 'throw' : kind === 'header' ? 'header' : 'kick';
       const hit = inHands ? .22 : kind === 'shot' ? .13 + .1 * power : kind === 'header' ? .14 : kind === 'lob' || kind === 'clear' ? .15 : .085;
       const a = this.setAct(p, type, Object.assign({ kind, power, aim, hit, dur: type === 'kick' ? hit + .34 : DUR[type] }, o)); if (Mac.YENI.hava && !a.ce) a.ce = type === 'header' && hyp(p.vx, p.vz) > 3.4 ? 1 : type === 'kick' && kind === 'shot' && this.ball.y > .42 && this.state === 'play' ? 1 : 0;
@@ -212,9 +213,18 @@
         if (a > 1.15 && !santra || santra && m.r === 0) continue;
         let s = a * 1.6 + Math.abs(d - ideal) * .035 + (m.r === 0 ? .7 : 0) + (d < 2 ? .6 : 0);
         if (kind === 'thru') s -= clamp(lx * dir / 20, -.4, .4);
+        if (kind !== 'lob') s += .5 * (1 - this.passSafe(p.x, p.z, p.x + lx + (kind === 'thru' ? dir * 3 : 0), p.z + lz, p.t, 11));      // benzer yöndeki iki arkadaştan önü açık olan
         if (s < bs) { bs = s; best = m; }
       }
       return best;
+    }
+    /* Kendi kalesine doğru, o yönde arkadaş yokken verilen pas en uygun arkadaşa çevrilir. Kaleci geriye hiç atmaz; diğerleri yalnız top kaleye gidecekse. */
+    guvenli(p, aim, power, kind) {
+      const own = -this.gx(p.t), s = Math.sign(own), b = this.ball; if (kind === 'shot' || kind === 'header' || aim.x * s <= .05 || p.r && this.pickMate(p, aim, power, kind)) return aim;
+      if (p.r) { const z = b.z + aim.z / aim.x * (own - b.x), d = hyp(own - b.x, z - b.z); if (Math.abs(z) > F.goalW / 2 + .8 || d > 26) return aim; }
+      else { const q = this.pickMate(p, aim, power, kind); if (q && (own - q.x) * s > 2.5 && (q.x - p.x) * s < 0) return aim; }
+      let en = null, bs = -9; for (const q of this.team(p.t)) { if (q === p || !q.r || q.yok) continue; const dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz) || 1, v = this.passSafe(p.x, p.z, q.x, q.z, p.t, 11) + .25 * (dx * aim.x + dz * aim.z) / d - d * .015 - (dx * s > 0 ? 1 : 0); if (v > bs) { bs = v; en = { x: dx / d, z: dz / d }; } }
+      return en || { x: -s, z: 0 };
     }
     /* ---------- bariyer pası ---------- */
     // Top yan bariyerden sekip arkadaşın önüne düşer. yon: oyuncunun bastığı yön (yapay zekâda yerine kime verilir).
@@ -246,9 +256,11 @@
       const b = this.ball, T = this.teams[p.t], dir = T.dir, df = this.diff[p.t], gx = this.gx(p.t);
       const human = this.human === p.t, press = this.nearestOpp(p).d;
       let aim = a.aim || { x: Math.cos(p.h), z: Math.sin(p.h) }; const al = hyp(aim.x, aim.z) || 1; aim = { x: aim.x / al, z: aim.z / al };
+      if (human && !a.mate) { const g = this.guvenli(p, aim, a.power, a.kind); if (g !== aim) { aim = g; if (p.holding) p.h = Math.atan2(g.z, g.x); } }
       if (p.holding) { b.x = p.x + Math.cos(p.h) * .55; b.z = p.z + Math.sin(p.h) * .55; b.y = a.kind === 'pass' ? .45 : 1.5; }
       else if (a.kind !== 'header') b.y = Math.max(b.y, R);
       const r1 = () => this.rand() + this.rand() - 1;       // üçgen dağılım
+      if (p.holding && Math.abs(b.x) > F.hx - .3) b.x = Math.sign(b.x) * (F.hx - .3);      // kale çizgisine dönük kaleci topu çizginin arkasına uzatmaz
       const from = { x: b.x, y: b.y, z: b.z };
       const speed = hyp(p.vx, p.vz), firstTime = a.first ? .035 : 0;
       let vel, spin = { x: 0, y: 0, z: 0 }, mate = null, tgt, orta = false;
@@ -307,7 +319,7 @@
         this.passTo = mate; this.shotBy = null;
         if (mate && !dv && a.kind !== 'clear' && !a.restart) this.verkac(p, mate, human && a.kind === 'pass' && !!a.vk);      // a.vk: pas tuşuna basarken depardaydı
         this.emit('pass', { p, mate, tur: dv ? 'duvar' : a.kind, lob: lobby, orta, v: hyp(vel.vx, vel.vz) });
-        if (human && mate && mate.r > 0) { this.ctrl = mate; this.switchCd = .6; }
+        if (human && mate && mate.r > 0) { this.ctrl = mate; this.switchCd = .6; const I = this.inp; this.pasYon = hyp(I.x, I.z) > .25 ? Math.atan2(I.z, I.x) : null; }      // pası verirken basılı kalan yön, alanı toptan kaçırmasın
       }
       Object.assign(b, vel, { wx: spin.x, wy: spin.y, wz: spin.z }); this.orta = orta ? { t: this.time, takim: p.t } : null;
       p.noTouch = .4; p.holding = false; this.owner = null; this.lastTouch = p; this.pathT = 0;
@@ -326,7 +338,7 @@
     }
     take(p, trap) {
       const b = this.ball; this.pasGeldi(p); if (this.sek && this.sek.b) { this.sek.b = 0; if (this.sek.t === p.t && this.sek.p !== p && this.sek.v) { this.teams[p.t].duvarOk = (this.teams[p.t].duvarOk || 0) + 1; this.emit('duvarok', { t: p.t, p }); } }
-      this.passFrom = null; this.passTo = null; this.shotBy = null; this.after = null;
+      this.passFrom = null; this.passTo = null; this.pasYon = null; this.shotBy = null; this.after = null;
       this.owner = p; this.lastTouch = p; this.lastRestart = null; p.touchT = 9; p.dribT = 0; p.think = Math.max(p.think, this.human === p.t ? .12 : this.diff[p.t].karar * .5);
       if (trap) { const u = clamp((b.y - .22) / .5, 0, 1) * clamp(b.vy / 3, 0, 1), k = .3 - .2 * p.c.kontrol + .08 * u; p.alT = 0; b.vx = p.vx + (b.vx - p.vx) * k; b.vz = p.vz + (b.vz - p.vz) * k; b.vy = Math.min(b.vy, 0) * .2 + .25 * u * b.vy; this.emit('trap', { p }); }
       if (this.human === p.t) this.ctrl = p;
@@ -771,7 +783,8 @@
         p.mx = i.x; p.mz = i.z; p.sprint = i.sprint; p.face = null;
         if (this.passTo === p && !this.owner) {                    // pas alma yardımı
           const t = this.intercept(p);
-          if (il < .25) { this.steer(p, t.x, t.z, true); if (hyp(t.x - p.x, t.z - p.z) < .3) p.face = b; }
+          if (this.pasYon !== null && (!aim || Math.abs(angDiff(Math.atan2(aim.z, aim.x), this.pasYon)) > .6)) this.pasYon = null;      // pastan kalan basış bitti ya da yön değişti: kontrol oyuncunun
+          if (il < .25 || this.pasYon !== null) { this.steer(p, t.x, t.z, true); if (hyp(t.x - p.x, t.z - p.z) < .3) p.face = b; }
           else if (t.t < 1) { const dx = t.x - p.x, dz = t.z - p.z, l = hyp(dx, dz) || 1; if ((dx * i.x + dz * i.z) / l > .3) { p.mx = lerp(i.x, dx / l, .5); p.mz = lerp(i.z, dz / l, .5); } }
         }
       } else return;
@@ -801,7 +814,7 @@
       }
       if (this.buffer) { this.buffer.t -= dt; if (aim) this.buffer.aim = aim; if (this.buffer.t < 0) this.buffer = null; else if (this.buffer.p === p && this.owner === p && !this.busy(p)) { const q = this.buffer; this.buffer = null; this.startKick(p, q.kind, q.power, q.aim, { vk: q.vk }); } }
       // vuruş anına kadar yön verilebilir, topa vurulduktan hemen sonra falso eklenebilir
-      if (p.act && p.act.kind && !p.act.done && aim) p.act.aim = aim;
+      if (p.act && p.act.kind && !p.act.done && aim) p.act.aim = p.act.mate ? aim : this.guvenli(p, aim, p.act.power, p.act.kind);
       if (this.after && this.shotBy) {
         this.after.t -= dt; if (this.after.t < 0) this.after = null;
         else { const v = hyp(b.vx, b.vz) || 1, side = (b.vx * i.z - b.vz * i.x) / v; b.wy = clamp(b.wy - side * 190 * dt, -70, 70); this.after.k = (this.after.k || 0) + Math.abs(side) * dt; if (this.after.k > .1 && !this.after.e) { this.after.e = 1; this.emit('falso', { p: this.shotBy.p }); } }

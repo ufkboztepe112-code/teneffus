@@ -24,7 +24,7 @@
       const tz = Math.abs(a.z) > .3 && a.x * dir > -.35 ? Math.sign(a.z) * (w - .34) * clamp(Math.abs(a.z) * 1.5, .5, 1) : clamp(b.z + a.z / Math.max(.3, Math.abs(a.x)) * Math.abs(dx), .45 - w, w - .45);
       const d = hyp(dx, tz - b.z) || 1, u = Math.min(1, (1.6 + 3.6 * g) / d); return S('sut', b.x + dx * u, b.z + (tz - b.z) * u, 0);
     }
-    const lob = kind === 'lob', t = m.pickMate(p, a, g, kind); let x, z;
+    a = m.guvenli(p, a, g, kind); const lob = kind === 'lob', t = m.pickMate(p, a, g, kind); let x, z;
     if (t) { const s = kind === 'thru' ? 3.2 * m.teams[p.t].dir : 0; x = t.x + t.vx * .45 + s; z = t.z + t.vz * .45; } else { const d = (lob ? 9 : 6) + 14 * g; x = b.x + a.x * d; z = b.z + a.z * d; }
     x = clamp(x, .8 - F.hx, F.hx - .8); z = clamp(z, .6 - F.hz, F.hz - .6); return S(lob ? 'orta' : 'pas', x, z, lob ? .9 + hyp(x - b.x, z - b.z) * .13 : 0);
   }

@@ -113,7 +113,7 @@
   const ZORLUK = {
     kolay: { ad: 'Kolay', hiz: .88, mudahale: .65, hata: 1.95, refleks: .245, ucus: .4, karar: .66 },
     orta: { ad: 'Orta', hiz: .98, mudahale: 1.6, hata: .94, refleks: .118, ucus: .293, karar: .262 },
-    zor: { ad: 'Zor', hiz: 1.021, mudahale: 2.05, hata: .63, refleks: .094, ucus: .261, karar: .113 }
+    zor: { ad: 'Zor', hiz: 1.036, mudahale: 2.25, hata: .54, refleks: .086, ucus: .25, karar: .075 }
   };
   /* Kariyerde zorluk adım adım artar: 0 kolay, 1 orta, 2 zor, 3 en üst. Aradaki değerler karıştırılır. Kariyerin zoru (UC) tek maçtakinden biraz kolaydır. */
   const UC = { ad: 'Zor', hiz: 1.005, mudahale: 1.85, hata: .75, refleks: .102, ucus: .273, karar: .165 }, UST = { ad: 'Usta', hiz: 1.025, mudahale: 2.1, hata: .6, refleks: .092, ucus: .258, karar: .1 };
