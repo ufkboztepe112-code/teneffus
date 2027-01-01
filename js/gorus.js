@@ -25,7 +25,7 @@
       const d = hyp(dx, tz - b.z) || 1, u = Math.min(1, (1.6 + 3.6 * g) / d); return S('sut', b.x + dx * u, b.z + (tz - b.z) * u, 0);
     }
     a = m.guvenli(p, a, g, kind); const lob = kind === 'lob', t = m.pickMate(p, a, g, kind); let x, z;
-    if (t) { const s = kind === 'thru' ? 3.2 * m.teams[p.t].dir : 0; x = t.x + t.vx * .45 + s; z = t.z + t.vz * .45; } else { const d = (lob ? 9 : 6) + 14 * g; x = b.x + a.x * d; z = b.z + a.z * d; }
+    const q = t && !lob && !r && m.pasCoz(p, t, kind, Math.max(.05, g)); if (q) { x = q.x; z = q.z; } else if (t) { const s = kind === 'thru' ? 3.2 * m.teams[p.t].dir : 0; x = t.x + t.vx * .45 + s; z = t.z + t.vz * .45; } else { const d = (lob ? 9 : 6) + 14 * g; x = b.x + a.x * d; z = b.z + a.z * d; }
     x = clamp(x, .8 - F.hx, F.hx - .8); z = clamp(z, .6 - F.hz, F.hz - .6); return S(lob ? 'orta' : 'pas', x, z, lob ? .9 + hyp(x - b.x, z - b.z) * .13 : 0);
   }
   /* Havadaki sahipsiz topun yere ineceği yer ve kalan süre; şutta ve alçak topta yoktur */

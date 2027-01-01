@@ -109,14 +109,14 @@
     kule: { ad: 'Kule Koleji', yer: 'Kule Kolejinde, akşamüstü', isik: 'aksam', hava: ['gunes', 'yagmur', 'kar'] },
     hali: { ad: 'Halı saha', yer: 'Yıldız Halı Saha’da, gece', cim: 1, isik: 'gece', zem: { mu: 1.1, rest: .95, roll: 1.2 }, hava: ['gunes', 'yagmur', 'kar'] }
   };
-  // hız çarpanı, müdahale sıklığı, hata payı, kaleci refleksi (sn), kaleci uçuş süresi (sn), karar aralığı (sn)
+  // hız çarpanı, müdahale sıklığı, hata payı, kaleci refleksi (sn), kaleci uçuş süresi (sn), karar aralığı (sn); oyuncunun pasını geç okuma (sn), pası kesme erimi (oran), topu yeni alana dalmadan bekleme (sn), topa basmayanların oyuncuya uzaklığı (m)
   const ZORLUK = {
-    kolay: { ad: 'Kolay', hiz: .88, mudahale: .65, hata: 1.95, refleks: .245, ucus: .4, karar: .66 },
-    orta: { ad: 'Orta', hiz: .98, mudahale: 1.6, hata: .94, refleks: .118, ucus: .293, karar: .262 },
-    zor: { ad: 'Zor', hiz: 1.036, mudahale: 2.25, hata: .54, refleks: .086, ucus: .25, karar: .075 }
+    kolay: { ad: 'Kolay', hiz: .88, mudahale: .65, hata: 1.95, refleks: .245, ucus: .4, karar: .66, tepki: .5, erim: .6, rahat: 1, ara: 7 },
+    orta: { ad: 'Orta', hiz: .98, mudahale: 1.6, hata: .94, refleks: .118, ucus: .293, karar: .262, tepki: .32, erim: .8, rahat: .6, ara: 6 },
+    zor: { ad: 'Zor', hiz: 1.036, mudahale: 2.25, hata: .54, refleks: .086, ucus: .25, karar: .075, tepki: .15, erim: 1, rahat: .3, ara: 4.5 }
   };
   /* Kariyerde zorluk adım adım artar: 0 kolay, 1 orta, 2 zor, 3 en üst. Aradaki değerler karıştırılır. Kariyerin zoru (UC) tek maçtakinden biraz kolaydır. */
-  const UC = { ad: 'Zor', hiz: 1.005, mudahale: 1.85, hata: .75, refleks: .102, ucus: .273, karar: .165 }, UST = { ad: 'Usta', hiz: 1.025, mudahale: 2.1, hata: .6, refleks: .092, ucus: .258, karar: .1 };
+  const UC = { ad: 'Zor', hiz: 1.005, mudahale: 1.85, hata: .75, refleks: .102, ucus: .273, karar: .165, tepki: .2, erim: .9, rahat: .4, ara: 5 }, UST = { ad: 'Usta', hiz: 1.025, mudahale: 2.1, hata: .6, refleks: .092, ucus: .258, karar: .1, tepki: .15, erim: 1, rahat: .3, ara: 4.5 };
   const zorluk = g => { const L = [ZORLUK.kolay, ZORLUK.orta, UC, UST], x = Math.max(0, Math.min(3, g)), i = Math.min(2, Math.floor(x)), t = x - i, o = {}; for (const k in L[0]) o[k] = k === 'ad' ? L[Math.round(x)].ad : L[i][k] + (L[i + 1][k] - L[i][k]) * t; return o; };
   // senin takım arkadaşların: seçilen zorluktan etkilenmez
   const TAKIM = { hiz: .975, mudahale: 1.35, hata: 1.12, refleks: .185, ucus: .355, karar: .33 };

@@ -41,7 +41,7 @@
       }));
       this.hava = root.VERI.HAVA[o.hava] || root.VERI.HAVA.gunes; const z = o.zem || {}; this.zem = { mu: this.hava.mu * (z.mu || 1), rest: this.hava.rest * (z.rest || 1), roll: this.hava.roll * (z.roll || 1), su: this.birikintiler() };
       this.ball = newBall(); this.ball.zem = this.zem; this.bq = [0, 0, 0, 1];
-      this.owner = null; this.lastTouch = null; this.pasYon = null; this.passTo = null; this.passFrom = null; this.assist = null; this.shotBy = null;
+      this.owner = null; this.lastTouch = null; this.passTo = null; this.passFrom = null; this.assist = null; this.shotBy = null;
       this.ctrl = this.human >= 0 ? this.players[this.human * 5 + 4] : null; this.switchCd = 0;
       this.inp = { x: 0, z: 0, sprint: false, pass: false, shoot: false, lob: false, thru: false, skill: false };
       this.prevBtn = {}; this.charge = null; this.buffer = null; this.after = null;
@@ -206,16 +206,29 @@
     pickMate(p, aim, power, kind) {
       const ideal = kind === 'lob' ? 9 + 14 * power : 5 + 15 * power, dir = this.teams[p.t].dir; let best = null, bs = 1e9;
       const santra = this.state === 'restart' && this.restart.kind === 'kickoff' && this.restart.taker === p;      // santrada herkes geride: yön ne olursa olsun bir arkadaş bulunur
-      const aa = Math.atan2(aim.z, aim.x);
+      const aa = Math.atan2(aim.z, aim.x), lim = kind === 'lob' ? 1.15 : 2.2;      // oyuncunun yerden pası, o yönde kimse yoksa en yakın yöndeki arkadaşa gider
       for (const m of this.team(p.t)) {
-        if (m === p) continue;
+        if (m === p || m.yok) continue;
         const lx = m.x + m.vx * .35 - p.x, lz = m.z + m.vz * .35 - p.z, d = hyp(lx, lz), a = Math.abs(angDiff(Math.atan2(lz, lx), aa));
-        if (a > 1.15 && !santra || santra && m.r === 0) continue;
-        let s = a * 1.6 + Math.abs(d - ideal) * .035 + (m.r === 0 ? .7 : 0) + (d < 2 ? .6 : 0);
+        if (a > 1.15 && !santra && (this.human !== p.t || a > lim) || santra && m.r === 0) continue;
+        let s = a * 1.6 + Math.max(0, a - 1.15) * 3 + Math.abs(d - ideal) * .035 + (m.r === 0 ? .7 : 0) + (d < 2 ? .6 : 0);
         if (kind === 'thru') s -= clamp(lx * dir / 20, -.4, .4);
-        if (kind !== 'lob') s += .5 * (1 - this.passSafe(p.x, p.z, p.x + lx + (kind === 'thru' ? dir * 3 : 0), p.z + lz, p.t, 11));      // benzer yöndeki iki arkadaştan önü açık olan
+        if (kind !== 'lob') s += (this.human === p.t ? .8 : .5) * (1 - this.passSafe(p.x, p.z, p.x + lx + (kind === 'thru' ? dir * 3 : 0), p.z + lz, p.t, 11));      // benzer yöndeki iki arkadaştan önü açık olan
         if (s < bs) { bs = s; best = m; }
       }
+      return best;
+    }
+    /* Oyuncunun yerden pası ve ara pası: birkaç buluşma yeri ve top hızı denenir, rakibin araya giremeyeceği ve arkadaşın yetişeceği seçilir.
+       Dönen: { x, z, v: topun çıkış hızı, g: güven }. Nişan çizgisi de bunu kullanır. */
+    pasCoz(p, mate, kind, power) {
+      const b = this.ball, dir = this.teams[p.t].dir, thru = kind === 'thru', sp = mate.spr * .92 * this.hava.hiz, tep = (this.diff[1 - p.t].tepki || 0) * .8; let best = null, bs = -9;
+      const dene = (yer, ceza) => { for (const h of [0, 2, 4, 6]) {
+        let T = .5, x = 0, z = 0, v = 9, ort = 8; for (let i = 0; i < (thru ? 1 : 4); i++) { [x, z] = yer(T); x = clamp(x, -F.hx + .8, F.hx - 1.2); z = clamp(z, -F.hz + .6, F.hz - .6); const d = hyp(x - b.x, z - b.z); v = Math.min(18, rollSpeed(d, (thru ? 4.6 : 5.8) + 3 * power + (thru ? 0 : 3.5 * clamp((power - .4) / .6, 0, 1)) + h, this.zem.roll)); ort = v * Math.max(.5, .9 - 1.1 * d / (v * v)); T = d / ort; }      // ort: topun yoldaki ortalama hızı (kayma ve yuvarlanma kaybı)
+        const yx = x - mate.x, yz = z - mate.z, l = hyp(yx, yz), on = l > .5 ? (mate.vx * yx + mate.vz * yz) / l : 0, Ty = Math.max(0, l - .5) / sp + (thru ? .4 * clamp(1 - on / sp, 0, 1.6) : 0);      // arkadaşın oraya varma süresi: duran ya da ters koşan geç kalır
+        const g = this.passSafe(b.x, b.z, x, z, p.t, ort, tep), s = g - Math.max(0, Ty - T) * 1.5 - Math.max(0, T - Ty - .5) * .12 - h * .03 - ceza; if (s > bs) { bs = s; best = { x, z, v, g }; }
+      } };
+      if (!thru) for (const k of [1, .5, 0]) dene(T => [mate.x + mate.vx * .8 * k * T, mate.z + mate.vz * .8 * k * T], (1 - k) * .06);
+      else for (const L of [3, 4.5, 6, 7.5]) for (const y of [0, -.35, .35]) { const gz = clamp(-mate.z * .06, -.35, .35) + y, n = hyp(1, gz); dene(() => [mate.x + dir * L / n, mate.z + L * gz / n + mate.vz * .3], (7.5 - L) * .035 + Math.abs(y) * .1); }
       return best;
     }
     /* Kendi kalesine doğru, o yönde arkadaş yokken verilen pas en uygun arkadaşa çevrilir. Kaleci geriye hiç atmaz; diğerleri yalnız top kaleye gidecekse. */
@@ -263,7 +276,7 @@
       if (p.holding && Math.abs(b.x) > F.hx - .3) b.x = Math.sign(b.x) * (F.hx - .3);      // kale çizgisine dönük kaleci topu çizginin arkasına uzatmaz
       const from = { x: b.x, y: b.y, z: b.z };
       const speed = hyp(p.vx, p.vz), firstTime = a.first ? .035 : 0;
-      let vel, spin = { x: 0, y: 0, z: 0 }, mate = null, tgt, orta = false;
+      let vel, spin = { x: 0, y: 0, z: 0 }, mate = null, tgt, orta = false, coz = null;
       const eMul = human ? 1 : df.hata; if (this.sek) this.sek.b = 0;
 
       if (a.kind === 'shot' || a.kind === 'header') {
@@ -304,22 +317,25 @@
             tx = clamp(mate.x + lvx * T0 * (thru ? 1 : .8), -F.hx + .8, F.hx - 1.2); tz = clamp(mate.z + lvz * T0 * .8, -F.hz + .6, F.hz - .6);
             const d = hyp(tx - b.x, tz - b.z); T0 = lobby ? .55 + d * .04 : d / (rollSpeed(d, 5, this.zem.roll) * .82);
           }
-          tgt = { x: tx, z: tz }; orta = a.kind === 'lob' && hyp(gx - tx, tz) < 9 && Math.abs(tz) < 5.5 && hyp(tx - b.x, tz - b.z) > 5.5;
+          if (human && !lobby && !a.restart) coz = this.pasCoz(p, mate, a.kind, a.power); if (coz) { tx = coz.x; tz = coz.z; } tgt = { x: tx, z: tz }; orta = a.kind === 'lob' && hyp(gx - tx, tz) < 9 && Math.abs(tz) < 5.5 && hyp(tx - b.x, tz - b.z) > 5.5;
         } else { const d = lobby ? 9 + 14 * a.power : 6 + 14 * a.power; tgt = { x: b.x + aim.x * d, z: b.z + aim.z * d }; }
-        if (!dv) { const sert = a.kind === 'pass' && a.type !== 'throw' ? clamp((a.power - .4) / .6, 0, 1) : 0; let dx = tgt.x - b.x, dz = tgt.z - b.z; const d = hyp(dx, dz) || 1, e = r1() * (sig + .05 * sert), c = Math.cos(e), s = Math.sin(e);
-        [dx, dz] = [dx * c - dz * s, dx * s + dz * c]; const k = 1 + r1() * sig * 1.5; dx *= k; dz *= k;
+        if (!dv) { const sert = a.kind === 'pass' && a.type !== 'throw' ? clamp((a.power - .4) / .6, 0, 1) : 0; let dx = tgt.x - b.x, dz = tgt.z - b.z; const d = hyp(dx, dz) || 1, e = r1() * (coz ? sig * .4 + .012 * sert : sig + .05 * sert), c = Math.cos(e), s = Math.sin(e);
+        [dx, dz] = [dx * c - dz * s, dx * s + dz * c]; const k = 1 + r1() * sig * (coz ? .6 : 1.5); dx *= k; dz *= k;
         if (lobby) {
           const ux = dx / d, uz = dz / d, bs = 18; spin = { x: -bs * uz, y: 0, z: bs * ux };      // ters falso: top yumuşak iner
           vel = solve(from, { x: b.x + dx, y: orta ? 1.7 : mate ? .5 : .2, z: b.z + dz }, orta ? .45 + d * .042 : .55 + d * (a.kind === 'clear' ? .034 : .04), spin);      // kale önüne orta kafa yüksekliğine iner
         } else {
-          const v = Math.min(18, rollSpeed(d, 4.2 + (a.kind === 'thru' ? .6 : 1.6) + 3 * a.power + 3.5 * sert, this.zem.roll));
+          const v = coz ? coz.v : Math.min(18, rollSpeed(d, 4.2 + (a.kind === 'thru' ? .6 : 1.6) + 3 * a.power + 3.5 * sert, this.zem.roll));
           vel = { vx: dx / d * v, vz: dz / d * v, vy: .25 + .5 * a.power }; spin = { x: vel.vz / R * .8, y: 0, z: -vel.vx / R * .8 };
         } }
         if (a.kind !== 'clear' && !(dv && !mate)) { T.passes++; this.passFrom = { p, t: this.time }; }
-        this.passTo = mate; this.shotBy = null;
+        this.passTo = mate; this.shotBy = null; this.onu = coz && a.kind === 'thru' ? { p: mate, x: coz.x, z: coz.z } : null;
+        if (human && a.kind !== 'clear') {      // pası verenin dibindeki rakip, top yanından geçerken onu kapamaz; ötekiler de pası zorluğa göre biraz geç okur
+          const g = this.diff[1 - p.t].tepki || 0; this.kor = { t: p.t, s: this.time + g }; for (const q of this.players) if (q.t !== p.t) { const d = hyp(q.x - b.x, q.z - b.z); if (d < 2.2) q.noTouch = Math.max(q.noTouch, .22 + g * .5); }
+        }
         if (mate && !dv && a.kind !== 'clear' && !a.restart) this.verkac(p, mate, human && a.kind === 'pass' && !!a.vk);      // a.vk: pas tuşuna basarken depardaydı
         this.emit('pass', { p, mate, tur: dv ? 'duvar' : a.kind, lob: lobby, orta, v: hyp(vel.vx, vel.vz) });
-        if (human && mate && mate.r > 0) { this.ctrl = mate; this.switchCd = .6; const I = this.inp; this.pasYon = hyp(I.x, I.z) > .25 ? Math.atan2(I.z, I.x) : null; }      // pası verirken basılı kalan yön, alanı toptan kaçırmasın
+        if (human && mate && mate.r > 0) { this.ctrl = mate; this.switchCd = .6; }
       }
       Object.assign(b, vel, { wx: spin.x, wy: spin.y, wz: spin.z }); this.orta = orta ? { t: this.time, takim: p.t } : null;
       p.noTouch = .4; p.holding = false; this.owner = null; this.lastTouch = p; this.pathT = 0;
@@ -338,8 +354,8 @@
     }
     take(p, trap) {
       const b = this.ball; this.pasGeldi(p); if (this.sek && this.sek.b) { this.sek.b = 0; if (this.sek.t === p.t && this.sek.p !== p && this.sek.v) { this.teams[p.t].duvarOk = (this.teams[p.t].duvarOk || 0) + 1; this.emit('duvarok', { t: p.t, p }); } }
-      this.passFrom = null; this.passTo = null; this.pasYon = null; this.shotBy = null; this.after = null;
-      this.owner = p; this.lastTouch = p; this.lastRestart = null; p.touchT = 9; p.dribT = 0; p.think = Math.max(p.think, this.human === p.t ? .12 : this.diff[p.t].karar * .5);
+      this.passFrom = null; this.passTo = null; this.shotBy = null; this.after = null;
+      if (this.lastTouch !== p) p.alZ = this.time; this.owner = p; this.lastTouch = p; this.lastRestart = null; p.touchT = 9; p.dribT = 0; p.think = Math.max(p.think, this.human === p.t ? .12 : this.diff[p.t].karar * .5);
       if (trap) { const u = clamp((b.y - .22) / .5, 0, 1) * clamp(b.vy / 3, 0, 1), k = .3 - .2 * p.c.kontrol + .08 * u; p.alT = 0; b.vx = p.vx + (b.vx - p.vx) * k; b.vz = p.vz + (b.vz - p.vz) * k; b.vy = Math.min(b.vy, 0) * .2 + .25 * u * b.vy; this.emit('trap', { p }); }
       if (this.human === p.t) this.ctrl = p;
     }
@@ -351,7 +367,7 @@
         if (p.noTouch > 0 || p.act && (p.act.type === 'fall' || p.act.type === 'dive' || p.act.type === 'slide' || p.act.type === 'header' && !p.act.done || p.act.ce === 2 && p.act.kind)) continue;
         if (p.r === 0 && this.shotBy && this.shotBy.p.t !== p.t && this.elle(p)) continue;      // rakip şutu gkTouch çözer: kurtarış yazılır
         const fx = p.x + Math.cos(p.h) * .2, fz = p.z + Math.sin(p.h) * .2, d = hyp(fx - b.x, fz - b.z);
-        const reach = (p === this.passTo ? .82 : p === this.ctrl ? .74 : .66);
+        const reach = p === this.passTo ? this.human === p.t ? .95 : .82 : p === this.ctrl ? .74 : .66 * (this.passFrom && this.passFrom.p.t === this.human && p.t !== this.human && p.r ? this.diff[p.t].erim || 1 : 1);
         if (d < reach && d < bd) { bd = d; best = p; }
       }
       if (!best) return;
@@ -436,8 +452,10 @@
       if (hyp(b.x - p.x, b.z - p.z) > 1.75 || b.y > 1.2) { this.owner = null; p.noTouch = .05; }
     }
 
+    // topu yeni alan oyuncuya rakip hemen dalmaz; süresi zorluğa bağlıdır (yalnız insanın takımı için)
+    rahat(o) { return o.t === this.human && this.time - (o.alZ === undefined ? -9 : o.alZ) < (this.diff[1 - o.t].rahat || 0); }
     contest(dt) {
-      const o = this.owner, b = this.ball; if (!o || o.holding) return;
+      const o = this.owner, b = this.ball; if (!o || o.holding || this.rahat(o)) return;
       const od = hyp(o.x - b.x, o.z - b.z);
       for (const q of this.players) {
         if (q.t === o.t || q.noTouch > 0 || q.act && q.act.type !== 'tackle' && q.act.type !== 'kick' && q.act.type !== 'chest') continue;
@@ -781,11 +799,9 @@
         p.mx = p.mz = 0; if (aim && !p.act) { const m = angDiff(Math.atan2(aim.z, aim.x), p.h); p.h += clamp(m, -7 * dt, 7 * dt); }
       } else if (this.state === 'play') {
         p.mx = i.x; p.mz = i.z; p.sprint = i.sprint; p.face = null;
-        if (this.passTo === p && !this.owner) {                    // pas alma yardımı
-          const t = this.intercept(p);
-          if (this.pasYon !== null && (!aim || Math.abs(angDiff(Math.atan2(aim.z, aim.x), this.pasYon)) > .6)) this.pasYon = null;      // pastan kalan basış bitti ya da yön değişti: kontrol oyuncunun
-          if (il < .25 || this.pasYon !== null) { this.steer(p, t.x, t.z, true); if (hyp(t.x - p.x, t.z - p.z) < .3) p.face = b; }
-          else if (t.t < 1) { const dx = t.x - p.x, dz = t.z - p.z, l = hyp(dx, dz) || 1; if ((dx * i.x + dz * i.z) / l > .3) { p.mx = lerp(i.x, dx / l, .5); p.mz = lerp(i.z, dz / l, .5); } }
+        if (this.passTo === p && !this.owner) {                    // pası alan topa kendisi gider
+          const t = this.bulus(p);
+          this.steer(p, t.x, t.z, true); if (hyp(t.x - p.x, t.z - p.z) < .3) p.face = b;      // pas yoldayken basılan yön oyuncuyu toptan uzaklaştırmaz; top alınınca yön oyuncunundur
         }
       } else return;
       if (p.holding) { p.mx *= .5; p.mz *= .5; p.sprint = false; if (p.holdT > 5 && !this.busy(p)) { this.charge = null; this.kaleciAt(p); return; } }

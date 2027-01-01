@@ -41,6 +41,13 @@
       const l = P[P.length - 1] || { x: b.x, z: b.z, t: 0 };
       return { x: l.x, z: l.z, y: .1, t: l.t + hyp(l.x - p.x, l.z - p.z) / sp };
     },
+    // ara pası alan geri dönüp topu erken karşılamaz: rakip önce yetişmiyorsa önüne atılan yere koşar
+    bulus(p) {
+      const h = this.onu, e = this.intercept(p); if (!h || h.p !== p) return e; let rt = 9; for (const q of this.players) if (q.t !== p.t && !q.yok) rt = Math.min(rt, this.intercept(q).t);
+      const sp = lerp(p.jog, p.spr, clamp(p.stam / 22, .25, 1)) * .92 * this.hava.hiz * (p.suYavas || 1); let en = e, bd = hyp(e.x - h.x, e.z - h.z);
+      for (const q of this.path) if (q.y < 1.35 && q.t < rt - .2 && hyp(q.x - p.x, q.z - p.z) - .3 <= sp * Math.max(0, q.t - .08)) { const d = hyp(q.x - h.x, q.z - h.z); if (d < bd) { bd = d; en = q; } }
+      return en;
+    },
     xg(x, z, t) {                                               // buradan gol olasılığı tahmini
       const gx = this.gx(t), dx = (gx - x) * Math.sign(gx); if (dx < .3) return .01;
       const d = hyp(dx, z), h = F.goalW / 2, a = Math.atan2(z + h, dx) - Math.atan2(z - h, dx);
@@ -55,10 +62,10 @@
       return s;
     },
     // yerden pasın araya girilmeden varma şansı: rakip hatta toptan önce yetişebiliyor mu?
-    passSafe(x0, z0, x1, z1, t, v) {
+    passSafe(x0, z0, x1, z1, t, v, gec) {      // gec: rakibin pası geç okuma süresi
       const dx = x1 - x0, dz = z1 - z0, L = hyp(dx, dz) || 1; let m = 1.2;
       for (const q of this.players) if (q.t !== t) for (let u = 1; u <= L; u += 1.2) {
-        const px = x0 + dx * u / L, pz = z0 + dz * u / L, tb = u / v, to = Math.max(0, hyp(q.x + q.vx * .15 - px, q.z + q.vz * .15 - pz) - .75) / (q.spr * .85) + .16;
+        const px = x0 + dx * u / L, pz = z0 + dz * u / L, tb = u / v, to = Math.max(0, hyp(q.x + q.vx * .15 - px, q.z + q.vz * .15 - pz) - .75) / (q.spr * .85) + .16 + (gec || 0);
         m = Math.min(m, to - tb);
       }
       return clamp(.62 + m * 1.5, .04, .97);
@@ -174,6 +181,7 @@
       const o = this.owner, T = this.teams[p.t], dir = T.dir, b0 = this.ball; p.face = b0; p.think -= dt;
       const wide = this.state === 'restart';
       if (!o && !wide && this.sek && this.time < this.sek.s && p.t !== this.sek.t) { p.mx *= .96; p.mz *= .96; p.sprint = false; return; }      // bariyere vurulan topun nereye sekeceğini rakip hemen kestiremez
+      if (!o && !wide && this.kor && this.time < this.kor.s && p.t !== this.kor.t && this.passTo && this.passTo.t === this.kor.t) { p.mx *= .97; p.mz *= .97; p.sprint = false; return; }      // oyuncunun pasını rakip biraz geç okur
       if (!o && !wide) {                                        // sahipsiz top
         const mine = this.intercept(p); let first = true;
         for (const q of this.team(p.t)) if (q !== p && q.r > 0 && !(q.act && q.act.type === 'fall')) { const bias = q === this.passTo ? -1.2 : q === this.ctrl ? .25 : 0; if (this.intercept(q).t + bias < mine.t - (p === this.passTo ? 1.2 : 0)) { first = false; break; } }
@@ -215,7 +223,7 @@
       const b = this.ball, rs = this.state === 'restart' ? this.restart : null, o = rs ? rs.taker : this.owner, own = -this.gx(t), s = Math.sign(own), P = this.plan(t), des = this.baski(t), M1 = this.team(t).filter(q => q.r > 0 && !q.yok), c = this.ctrl;
       const cost = q => hyp(q.x - b.x, q.z - b.z) + ((q.x - b.x) * s < -.5 ? 2.2 : 0) + (q.act && q.act.type === 'fall' ? 9 : 0) - (q.pressing ? 1.8 : 0), sira = M1.slice().sort((x, y) => cost(x) - cost(y)), pr = sira[0], uz = hyp(own - b.x, b.z);
       // insan topa uzaktaysa arkadaşı beklemez basar; yüksek baskıda rakip sahada iki kişi basar
-      const iki = des && o && !rs || pr === c && this.dBall(c) > 2.8 || P.pres > .72 && uz > 15 || o && !rs && o.dribT > 4 ? sira.find(q => q !== pr && q !== c) : null;
+      const iki = t !== this.human && this.human >= 0 ? null : des && o && !rs || pr === c && this.dBall(c) > 2.8 || P.pres > .72 && uz > 15 || o && !rs && o.dribT > 4 ? sira.find(q => q !== pr && q !== c) : null;
       const F1 = M1.filter(q => q !== pr && q !== iki && q !== c), sb = this.sb, k = lerp(.46, .28, P.hat); if (Math.abs(sb.z) > 2.5 && T.syan !== Math.sign(sb.z) && this.time > (T.syT || 0)) { T.syan = Math.sign(sb.z); T.syT = this.time + 2; } const y = T.syan || 1;
       // blok: kademe (topla kale arasında), ters kanat (içeri kapanır), ön (topun önünü kapatır, kontraya hazır)
       const W = [[lerp(sb.x, own, k), sb.z * .55], [lerp(sb.x, own, k * .9), clamp(sb.z * .25 - y * 4, -7, 7)], [s * clamp(sb.x * s + lerp(3.2, .5, P.pres) + 2 * P.tut, -9, 8 + 4 * P.tut), sb.z * .35 + y * .8]];
@@ -241,9 +249,10 @@
         if (p === V.iki && V.pr !== this.ctrl) {                   // ikinci adam geri pas yolunu kapatır
           this.steer(p, b.x + gx / gl * 1.2 + o.vx * .3, b.z - Math.sign(b.z || 1) * 2.4 + o.vz * .3, true, .8); if (d > 1.1) return;
         }
-        const off = d > 2.6 ? .9 : .75, lead = clamp(d / 7, 0, .5);
+        const bek = this.rahat(o), off = bek ? 1.7 : d > 2.6 ? .9 : .75, lead = clamp(d / 7, 0, .5);
         this.steer(p, b.x + o.vx * lead + gx / gl * off, b.z + o.vz * lead + gz / gl * off, d > 2.2 || ov > 4.6, .5);
         const od = hyp(o.x - b.x, o.z - b.z), rate = df.mudahale * (.5 + p.c.savunma) * (od > .62 ? 1.9 : .8) * (.6 + .4 * P.pres) * (1 + clamp(o.dribT - 2, 0, 4) * .35);      // topu uzun tutan sıkıştırılır
+        if (bek) return;      // topu yeni alana hemen dalmaz, önünde durur
         if (d < 1.2 && p.tackCd <= 0 && this.rand() < rate * dt) this.startTackle(p);
         else if (d > 1.4 && d < 2.6 && ov > 5 && (p.x - o.x) * s < .4 && this.xg(b.x, b.z, o.t) > .05 && !this.inBox(p) && this.rand() < .6 * df.mudahale * dt) this.startSlide(p);
         return;
@@ -265,6 +274,10 @@
         if (u > 0 && u < L + 1 && u < 10 && Math.abs(e) < 6) { const w = (e > 0 ? 1 : -1) * (6.4 - Math.abs(e)), n = Math.max(u, 1.5); tx = clamp(p.x + yx / L * n - yz / L * w, -18.6, 18.6); tz = clamp(p.z + yz / L * n + yx / L * w, -10, 10); }
       }
       const dd = hyp(tx - p.x, tz - p.z), arka = (p.x - b.x) * s < -1; this.yerles(p, clamp(tx, -18.6, 18.6), clamp(tz, -10, 10), dd > 5 || arka && dd > 2 || g && g.w > .7 && dd > 2, g && g.w > .7 ? .55 : 1);      // topun gerisine koşarak döner
+      // oyuncuya karşı topa yalnız bir kişi basar: ötekiler top sürene doğru koşmaz, çevresinden geçer (kendi kalesinin önünde serbest)
+      if (o && o.t === this.human && df.ara && hyp(own - b.x, b.z) > 9) {
+        const ox = o.x - p.x, oz = o.z - p.z, l = hyp(ox, oz) || 1, y = (p.mx * ox + p.mz * oz) / l, en = clamp((l - df.ara) / 3, 0, 1) + .12; if (l < df.ara + 3 && y > en) { p.mx -= ox / l * (y - en); p.mz -= oz / l * (y - en); if (l < df.ara) p.sprint = false; }
+      }
     },
 
     /* ---- toplu oyun ---- */
